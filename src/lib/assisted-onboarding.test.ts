@@ -152,12 +152,14 @@ test("the draft form: UEN optional for every category, with the after-claiming n
   assert.match(form, /\{UEN_LATER_NOTE\}/);
   assert.equal(
     UEN_LATER_NOTE,
-    "Leave empty if the owner doesn't have it to hand: they add it after claiming, and the shop can't go live without it."
+    "Optional. Leave empty if the owner doesn't have one to hand: the shop can go live without it, and it can be added any time later."
   );
+  assert.doesNotMatch(UEN_LATER_NOTE, /can't go live/);
   const page = readFileSync(new URL("../app/merchants/assisted/[id]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /const uenLater = shop\.category !== "home-cook" && !shop\.business_uen;/);
   assert.match(page, /\{UEN_AFTER_CLAIM_LINE\}/);
-  assert.equal(UEN_AFTER_CLAIM_LINE, "UEN: owner adds after claiming");
+  assert.equal(UEN_AFTER_CLAIM_LINE, "UEN: optional, not added yet");
+  assert.doesNotMatch(page, /goes live when the UEN/);
   // A typed UEN is still checked.
   const bad = validateDraftShop({ ...DRAFT, business_uen: "12345" });
   assert.equal(bad.ok, false);

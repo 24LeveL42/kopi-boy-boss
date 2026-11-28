@@ -15,9 +15,9 @@ import { Spinner } from "./Spinner";
  * stale-edit check); this component never touches the database itself,
  * except uploading a photo to kitchen-photos/assisted/<shopId>/.
  * No PayNow here: the owner adds it in the Partner app after claiming.
- * The UEN is optional for every category (docs/supabase-assisted-uen-later.sql):
- * if it's left empty the owner adds it in Kitchen Setup after claiming, and the
- * database won't let the shop go live without it. A typed UEN is still checked.
+ * The UEN is optional for every category and never blocks going live
+ * (docs/supabase-uen-optional.sql): it can be added any time later. A typed
+ * UEN is still checked.
  * The photo can be added once the draft exists (the upload path needs its id).
  */
 export function AssistedShopForm({ shop, readOnly = false }: { shop?: AssistedShop; readOnly?: boolean }) {

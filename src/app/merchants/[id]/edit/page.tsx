@@ -46,7 +46,7 @@ export default async function EditMerchantPage({ params }: { params: Promise<{ i
       .returns<AuditRow[]>(),
     // Yes/no only; the details never reach this page.
     kitchenHasPaynowWith(supabase, id),
-    // Whether it needs a UEN is decided by the approved application, as the database decides it.
+    // The UEN (optional; never blocks Live). Whether the kitchen can carry one is decided by its approved application.
     kitchenUenStatusWith(supabase, id),
   ]);
 
@@ -93,7 +93,7 @@ export default async function EditMerchantPage({ params }: { params: Promise<{ i
         <h2 className="mb-4 text-base font-semibold" style={{ color: "var(--oc-text)" }}>
           Kitchen details
         </h2>
-        <MerchantEditForm existingKitchen={kitchen} hasPaynow={hasPaynow} uenPending={uenStatus.state === "pending"} />
+        <MerchantEditForm existingKitchen={kitchen} hasPaynow={hasPaynow} />
       </Card>
 
       <Card className="mb-4 p-5">

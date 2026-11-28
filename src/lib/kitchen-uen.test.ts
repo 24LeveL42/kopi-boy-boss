@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fakeSupabase, fail, ok } from "./testing/fake-supabase.ts";
-import { kitchenUenStatusWith, setKitchenBusinessUenWith } from "./kitchen-uen.ts";
+import { kitchenUenStatusWith, setKitchenBusinessUenWith, UEN_PENDING_NOTE } from "./kitchen-uen.ts";
 import { BUSINESS_UEN_PATTERN, normalizeBusinessUen } from "./business-uen.ts";
 
 const KITCHEN = "24fd6ea3-abd2-4e0a-a8de-83e725a1351e";
@@ -106,5 +106,8 @@ test("the setKitchenBusinessUen action: admin first, then the one call, then a r
   const panel = src("../components/KitchenUenPanel.tsx");
   assert.match(panel, /setKitchenBusinessUen\(kitchenId, uen, confirmName, reason\)/);
   assert.doesNotMatch(panel, /\.from\(|\.rpc\(/);
-  assert.match(panel, />UEN pending</);
+  assert.match(panel, />No UEN yet \(optional\)</);
+  assert.doesNotMatch(panel, /UEN pending/);
+  assert.doesNotMatch(UEN_PENDING_NOTE, /can.t go live/);
+  assert.match(UEN_PENDING_NOTE, /optional/);
 });

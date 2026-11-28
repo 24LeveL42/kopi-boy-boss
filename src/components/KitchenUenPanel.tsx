@@ -6,9 +6,10 @@ import { UEN_PENDING_NOTE, type KitchenUenStatus } from "@/lib/kitchen-uen";
 import { Spinner } from "./Spinner";
 
 /**
- * HQ's "Business UEN" on the merchant page. Shows the UEN, "UEN pending" when
- * a kitchen that needs one (its approved application isn't Home Cook) has
- * none yet, or why none is needed. Setting or correcting it goes through the
+ * HQ's "Business UEN" on the merchant page. Shows the UEN, "No UEN yet
+ * (optional)" when a kitchen that can carry one (its approved application
+ * isn't Home Cook) has none, or why it carries none. The UEN never blocks
+ * Live. Setting or correcting it goes through the
  * setKitchenBusinessUen server action (admin_set_kitchen_business_uen): the
  * UEN, the kitchen's business name typed to confirm, and a reason, all
  * re-checked and logged by the database.
@@ -22,7 +23,7 @@ export function KitchenUenPanel({
   businessName: string;
   status: KitchenUenStatus;
 }) {
-  const [open, setOpen] = useState(status.state === "pending");
+  const [open, setOpen] = useState(false);
   const [uen, setUen] = useState("");
   const [confirmName, setConfirmName] = useState("");
   const [reason, setReason] = useState("");
@@ -66,8 +67,8 @@ export function KitchenUenPanel({
         </p>
       )}
       {status.state === "pending" && (
-        <div className="rounded-lg px-3 py-2" style={{ background: "var(--oc-amber-bg)", color: "var(--oc-amber-fg)" }}>
-          <p className="font-semibold">UEN pending</p>
+        <div className="rounded-lg px-3 py-2" style={{ background: "var(--oc-grey-bg)", color: "var(--oc-grey-fg)" }}>
+          <p className="font-semibold">No UEN yet (optional)</p>
           <p className="mt-0.5 text-xs">{UEN_PENDING_NOTE}</p>
         </div>
       )}

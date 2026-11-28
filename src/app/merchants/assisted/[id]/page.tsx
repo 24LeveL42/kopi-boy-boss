@@ -127,7 +127,7 @@ export default async function AssistedShopPage({ params }: { params: Promise<{ i
           </p>
           <p className="mt-1" style={{ color: "var(--oc-text-soft)" }}>
             {uenLater
-              ? "The draft had no UEN, so the owner adds it in Kitchen Setup (the merchant page shows whether it's in). The kitchen goes live when the UEN and their PayNow details are saved in the Partner app."
+              ? "The draft had no UEN. It's optional: the owner can add it in Kitchen Setup, or HQ on the merchant page, at any time. The kitchen goes live when the owner saves their PayNow details in the Partner app."
               : "The kitchen goes live when the owner saves their PayNow details in the Partner app."}
           </p>
           {shop.claimed_user_id && (
@@ -156,7 +156,7 @@ export default async function AssistedShopPage({ params }: { params: Promise<{ i
 
       <Section title="Shop details">
         {uenLater && shop.status !== "claimed" && (
-          <p className="mb-4 inline-block rounded-lg px-3 py-1.5 text-xs font-medium" style={{ background: "var(--oc-amber-bg)", color: "var(--oc-amber-fg)" }}>
+          <p className="mb-4 inline-block rounded-lg px-3 py-1.5 text-xs font-medium" style={{ background: "var(--oc-grey-bg)", color: "var(--oc-grey-fg)" }}>
             {UEN_AFTER_CLAIM_LINE}
           </p>
         )}

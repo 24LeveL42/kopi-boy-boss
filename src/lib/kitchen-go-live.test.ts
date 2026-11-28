@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fakeSupabase, fail, ok } from "./testing/fake-supabase.ts";
-import { goLiveProblemWith, kitchenHasPaynowWith, NO_PAYNOW_MESSAGE, NO_UEN_MESSAGE, PAYNOW_CHECK_FAILED_MESSAGE } from "./kitchen-go-live.ts";
+import { goLiveProblemWith, kitchenHasPaynowWith, NO_PAYNOW_MESSAGE, PAYNOW_CHECK_FAILED_MESSAGE } from "./kitchen-go-live.ts";
 import { friendlyKitchenError } from "./kitchen-admin.ts";
 
 const KITCHEN = "24fd6ea3-abd2-4e0a-a8de-83e725a1351e";
@@ -48,32 +48,25 @@ test("switching on Live: refused without PayNow, or when it can't be checked; al
   assert.equal(await goLiveProblemWith(has.client, KITCHEN, true), null);
 });
 
-test("switching on Live with PayNow: refused in plain words when the kitchen needs a UEN and has none", async () => {
-  const paynow = { "rpc.admin_get_kitchen_private": ok([{ paynow_type: "mobile", paynow_value: "91234567" }]) };
-  const noUen = { "kitchens.select": [ok({ id: KITCHEN, is_live: false }), ok({ id: KITCHEN, business_uen: null })] };
-  const hawker = fakeSupabase({ ...paynow, ...noUen, "cook_applications.select": ok({ business_type: "Hawker" }) });
-  assert.equal(await goLiveProblemWith(hawker.client, KITCHEN, true), NO_UEN_MESSAGE);
-  assert.deepEqual(hawker.calls.find((c) => c.name === "cook_applications")?.filters, [["user_id", KITCHEN], ["status", "approved"], ["limit", 1]]);
-
-  const homeCook = fakeSupabase({ ...paynow, ...noUen, "cook_applications.select": ok({ business_type: "Home Cook" }) });
-  assert.equal(await goLiveProblemWith(homeCook.client, KITCHEN, true), null);
-  const withUen = fakeSupabase({
-    ...paynow,
-    "kitchens.select": [ok({ id: KITCHEN, is_live: false }), ok({ id: KITCHEN, business_uen: "53123456A" })],
+test("switching on Live with PayNow: the UEN is never checked, for any category", async () => {
+  const hawker = fakeSupabase({
+    "kitchens.select": ok({ id: KITCHEN, is_live: false }),
+    "rpc.admin_get_kitchen_private": ok([{ paynow_type: "mobile", paynow_value: "91234567" }]),
     "cook_applications.select": ok({ business_type: "Hawker" }),
   });
-  assert.equal(await goLiveProblemWith(withUen.client, KITCHEN, true), null);
-  // Can't read it: the save goes ahead and the database decides.
-  const unread = fakeSupabase({ ...paynow, ...noUen, "cook_applications.select": fail("boom") });
-  assert.equal(await goLiveProblemWith(unread.client, KITCHEN, true), null);
+  assert.equal(await goLiveProblemWith(hawker.client, KITCHEN, true), null);
+  assert.deepEqual(hawker.calls.map((c) => c.name), ["kitchens", "admin_get_kitchen_private"]);
+  assert.equal(hawker.calls.some((c) => c.name === "cook_applications"), false);
+  const src_ = src("./kitchen-go-live.ts");
+  assert.doesNotMatch(src_, /kitchenUenStatusWith|NO_UEN_MESSAGE/);
 });
 
-test("the database's own refusal (y_kitchen_live_needs_uen) reads the same", () => {
+test("the database's own PayNow refusal (y_kitchen_live_needs_paynow) reads as Boss's message", () => {
   assert.equal(
-    friendlyKitchenError("Add your business UEN (Business Registration Number) in Kitchen Setup before your shop goes live."),
-    NO_UEN_MESSAGE
+    friendlyKitchenError("Add your PayNow details before your shop goes live: customers pay you directly by PayNow."),
+    NO_PAYNOW_MESSAGE
   );
-  assert.match(NO_UEN_MESSAGE, /Untick Live to save your other changes/);
+  assert.match(NO_PAYNOW_MESSAGE, /Untick Live to save your other changes/);
 });
 
 test("saveKitchenProfile checks Live against PayNow before saving", () => {
@@ -89,11 +82,13 @@ test("saveKitchenProfile checks Live against PayNow before saving", () => {
 test("the edit form locks Live (ticking only) without PayNow; the page passes only a yes/no", () => {
   const form = src("../components/MerchantEditForm.tsx");
   assert.match(form, /const liveLocked = !existingKitchen\.is_live && hasPaynow !== true;/);
-  assert.match(form, /disabled=\{saving \|\| \(\(liveLocked \|\| uenLocked\) && !isLive\)\}/);
+  assert.match(form, /disabled=\{saving \|\| \(liveLocked && !isLive\)\}/);
   const page = src("../app/merchants/[id]/edit/page.tsx");
   assert.match(page, /kitchenHasPaynowWith\(supabase, id\)/);
-  assert.match(page, /<MerchantEditForm existingKitchen=\{kitchen\} hasPaynow=\{hasPaynow\} uenPending=\{uenStatus\.state === "pending"\} \/>/);
-  // UEN pending also locks ticking Live; unticking stays allowed.
-  assert.match(form, /const uenLocked = !existingKitchen\.is_live && uenPending;/);
+  assert.match(page, /<MerchantEditForm existingKitchen=\{kitchen\} hasPaynow=\{hasPaynow\} \/>/);
+  // No UEN lock: a missing UEN never stops HQ ticking Live.
+  assert.doesNotMatch(form, /uenLocked|uenPending|UEN pending/);
+  assert.match(form, /A business UEN is optional and never blocks Live\./);
+  // The page still loads the UEN, for the Business UEN panel only.
   assert.match(page, /kitchenUenStatusWith\(supabase, id\)/);
 });

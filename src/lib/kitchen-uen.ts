@@ -1,11 +1,12 @@
 /**
- * A live kitchen's business UEN, for HQ (merchant edit page).
+ * A kitchen's business UEN, for HQ (merchant edit page).
  *
- * Whether a kitchen needs one is decided exactly as the database decides it
- * (y_kitchen_live_needs_uen, docs/supabase-assisted-uen-later.sql): by the
- * owner's latest APPROVED cook application. Its type isn't "Home Cook" =
- * needs a UEN. No approved application = no requirement. Not by
- * kitchens.category, which the owner picks in Kitchen Setup.
+ * The UEN is optional for every category and never blocks Live
+ * (docs/supabase-uen-optional.sql). Whether a kitchen can CARRY one is
+ * decided by the owner's latest APPROVED cook application, as the database
+ * decides it: a Home Cook application holds no UEN, and with no approved
+ * application there is nothing to hold it. Not by kitchens.category, which
+ * the owner picks in Kitchen Setup. "pending" = can carry one, none added yet.
  *
  * kitchens.business_uen is public and derived (always copied from that
  * application); HQ never writes it directly. Setting or correcting it goes
@@ -28,11 +29,9 @@ export type KitchenUenStatus =
 
 export type SetUenResult = { ok: true; uen: string } | { ok: false; message: string };
 
-/** What HQ sees when Live is refused for a missing UEN (Boss's check, or the database's). */
-export const NO_UEN_MESSAGE =
-  "Can't put this kitchen live yet: it needs a business UEN. The owner adds it in Kitchen Setup, or set it under Business UEN on this page. Untick Live to save your other changes.";
-
-export const UEN_PENDING_NOTE = "UEN pending: the owner adds it in Kitchen Setup. The shop can't go live until it's in.";
+/** Shown when the kitchen has no UEN yet. It never stops the shop going live. */
+export const UEN_PENDING_NOTE =
+  "No UEN yet. It's optional: the shop can go live without one. The owner can add it in Kitchen Setup before going live, or set it here at any time.";
 
 /** The kitchen's UEN and whether it needs one. "unknown" when it couldn't be read. */
 export async function kitchenUenStatusWith(supabase: AnyClient, kitchenId: unknown): Promise<KitchenUenStatus> {
