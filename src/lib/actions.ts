@@ -71,6 +71,7 @@ export async function approveCookApplication(applicationId: string, applicantUse
 
   revalidatePath("/");
   revalidatePath("/merchants");
+  revalidatePath("/merchants/pipeline");
   return result;
 }
 
@@ -85,6 +86,7 @@ export async function rejectCookApplication(applicationId: string) {
 
   revalidatePath("/");
   revalidatePath("/merchants");
+  revalidatePath("/merchants/pipeline");
 }
 
 export async function approveRiderApplication(applicationId: string, applicantUserId: string): Promise<ApprovalResult> {
