@@ -10,6 +10,10 @@ import {
   friendlyKitchenError,
   hqPhotoPath,
   KITCHEN_SAVE_COLUMNS,
+  MERCHANT_CATEGORIES,
+  merchantCategoryLabel,
+  notOfferedCategoryOption,
+  RETIRED_MERCHANT_CATEGORIES,
   saveKitchenProfileWith,
   setMenuItemHiddenWith,
   STALE_ITEM_MESSAGE,
@@ -132,6 +136,59 @@ test("bad input is refused before anything is sent", async () => {
     assert.equal(r.ok, false, String(message));
     assert.match((r as { message: string }).message, message);
     assert.equal(calls.length, 0, `nothing sent for ${message}`);
+  }
+});
+
+// --- Categories: Restaurant added, Bakery retired (docs/supabase-shop-category-restaurant.sql) ---
+
+test("the forms offer Home Cook, Hawker, Restaurant, Vegetarian, Drinks & Desserts, in that order; Bakery is retired", () => {
+  assert.deepEqual(
+    MERCHANT_CATEGORIES.map((c) => [c.id, c.label]),
+    [
+      ["home-cook", "Home Cook"],
+      ["hawker", "Hawker"],
+      ["restaurant", "Restaurant"],
+      ["vegetarian", "Vegetarian"],
+      ["drinks-desserts", "Drinks & Desserts"],
+    ]
+  );
+  assert.deepEqual(RETIRED_MERCHANT_CATEGORIES, [{ id: "bakery", label: "Bakery", replacedBy: "drinks-desserts" }]);
+});
+
+test("the Boss categories are exactly the ones the database allows after the install file", () => {
+  const sql = readFileSync(new URL("../../docs/supabase-shop-category-restaurant.sql", import.meta.url), "utf8");
+  const listed = sql.match(/add constraint %I check \(category in '\s*\|\|\s*'\(([^)]*)\)\)'/);
+  assert.ok(listed, "the CHECK list in section 1");
+  const allowed = [...listed[1].matchAll(/''([a-z-]+)''/g)].map((m) => m[1]).sort();
+  assert.deepEqual(allowed, [...MERCHANT_CATEGORIES, ...RETIRED_MERCHANT_CATEGORIES].map((c) => c.id).sort());
+});
+
+test("a Restaurant profile saves", async () => {
+  const { client, calls } = fakeSupabase({ "kitchens.update": ok([{ id: KITCHEN, updated_at: SAVED }]) });
+  const r = await saveKitchenProfileWith(client, KITCHEN, LOADED, { ...PROFILE, category: "restaurant" });
+  assert.deepEqual(r, { ok: true, updatedAt: SAVED });
+  assert.equal((calls[0].values as { category: string }).category, "restaurant");
+});
+
+test("a kitchen still on Bakery: labelled, shown as not offered, and saving asks for another category (Drinks & Desserts named)", async () => {
+  assert.equal(merchantCategoryLabel("bakery"), "Bakery");
+  assert.equal(merchantCategoryLabel("restaurant"), "Restaurant");
+  assert.equal(merchantCategoryLabel("bulk-orders"), "bulk-orders");
+  assert.equal(notOfferedCategoryOption("bakery"), "Bakery (no longer offered, pick another)");
+  assert.equal(notOfferedCategoryOption("bulk-orders"), "bulk-orders (no longer offered, pick another)");
+  for (const c of MERCHANT_CATEGORIES) assert.equal(notOfferedCategoryOption(c.id), null, c.id);
+
+  const { client, calls } = fakeSupabase({});
+  const r = await saveKitchenProfileWith(client, KITCHEN, LOADED, { ...PROFILE, category: "bakery" });
+  assert.deepEqual(r, { ok: false, message: "Bakery is no longer offered. Pick a category: Drinks & Desserts replaces it." });
+  assert.equal(calls.length, 0);
+});
+
+test("both forms show a category that is no longer offered instead of a blank or a silent swap", () => {
+  for (const file of ["MerchantEditForm.tsx", "AssistedShopForm.tsx"]) {
+    const src = readFileSync(new URL(`../components/${file}`, import.meta.url), "utf8");
+    assert.match(src, /const notOffered = notOfferedCategoryOption\(category\);/, file);
+    assert.match(src, /\{notOffered && <option value=\{category\}>\{notOffered\}<\/option>\}\s*\{MERCHANT_CATEGORIES\.map/, file);
   }
 });
 

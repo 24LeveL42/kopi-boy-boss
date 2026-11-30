@@ -114,7 +114,8 @@ test("a draft is trimmed and tidied; optional fields become null", () => {
 test("a draft with a bad field is refused with a message HQ can act on", () => {
   const cases: [Record<string, unknown>, RegExp][] = [
     [{ business_name: "  " }, /Business name is required/],
-    [{ category: "restaurant" }, /Pick a category/],
+    [{ category: "bulk-orders" }, /Pick a category/],
+    [{ category: "bakery" }, /Bakery is no longer offered\. Pick a category: Drinks & Desserts replaces it/],
     [{ cuisine_type: "thai" }, /Pick a cuisine/],
     [{ is_halal: "yes" }, /Halal must be yes or no/],
     [{ owner_name: "" }, /Owner name is required/],

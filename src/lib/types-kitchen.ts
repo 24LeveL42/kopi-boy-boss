@@ -6,7 +6,13 @@
  * hours) are deliberately not here: signed-in users can't read them.
  */
 
-export type MerchantCategory = "home-cook" | "hawker" | "bakery" | "vegetarian" | "drinks-desserts";
+/**
+ * What kitchens.category / assisted_shops.category allow
+ * (docs/supabase-shop-category-restaurant.sql). "bakery" is retired: still
+ * allowed by the database until its rows move to "drinks-desserts", but no
+ * longer offered (MERCHANT_CATEGORIES in kitchen-admin.ts).
+ */
+export type MerchantCategory = "home-cook" | "hawker" | "restaurant" | "bakery" | "vegetarian" | "drinks-desserts";
 export type CuisineType = "chinese" | "halal" | "indian" | "western";
 
 export interface Kitchen {

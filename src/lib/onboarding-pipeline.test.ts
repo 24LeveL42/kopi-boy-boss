@@ -103,6 +103,8 @@ test("days since approval count Singapore calendar days", () => {
 test("category labels from the kitchen slug", () => {
   assert.equal(kitchenCategoryLabel("hawker"), "Hawker");
   assert.equal(kitchenCategoryLabel("drinks-desserts"), "Drinks & Desserts");
+  assert.equal(kitchenCategoryLabel("restaurant"), "Restaurant");
+  assert.equal(kitchenCategoryLabel("bakery"), "Bakery", "retired, still labelled");
   assert.equal(kitchenCategoryLabel("bulk-orders"), "bulk-orders");
   assert.equal(kitchenCategoryLabel(null), null);
 });

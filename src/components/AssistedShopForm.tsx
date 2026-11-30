@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createAssistedShop, saveAssistedShop } from "@/lib/actions";
-import { CUISINE_TYPES, DESCRIPTION_MAX, MERCHANT_CATEGORIES } from "@/lib/kitchen-admin";
+import { CUISINE_TYPES, DESCRIPTION_MAX, MERCHANT_CATEGORIES, notOfferedCategoryOption } from "@/lib/kitchen-admin";
 import { ADDRESS_MAX, assistedPhotoPath, OWNER_NAME_MAX, UEN_LATER_NOTE, type AssistedShop } from "@/lib/assisted-onboarding";
 import type { CuisineType, MerchantCategory } from "@/lib/types-kitchen";
 import { KitchenPhotoField } from "./KitchenPhotoField";
@@ -41,6 +41,8 @@ export function AssistedShopForm({ shop, readOnly = false }: { shop?: AssistedSh
   const [notice, setNotice] = useState<string | null>(null);
 
   const disabled = saving || readOnly;
+  // A draft made before a category was retired (Bakery): shown as it is, never silently swapped.
+  const notOffered = notOfferedCategoryOption(category);
 
   function edited<T>(set: (v: T) => void) {
     return (v: T) => {
@@ -106,6 +108,7 @@ export function AssistedShopForm({ shop, readOnly = false }: { shop?: AssistedSh
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category">
             <select value={category} onChange={(e) => edited(setCategory)(e.target.value as MerchantCategory)} className={input} style={inputStyle}>
+              {notOffered && <option value={category}>{notOffered}</option>}
               {MERCHANT_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveKitchenProfile } from "@/lib/actions";
-import { CUISINE_TYPES, DESCRIPTION_MAX, MERCHANT_CATEGORIES, type KitchenProfile } from "@/lib/kitchen-admin";
+import { CUISINE_TYPES, DESCRIPTION_MAX, MERCHANT_CATEGORIES, notOfferedCategoryOption, type KitchenProfile } from "@/lib/kitchen-admin";
 import type { Kitchen } from "@/lib/types-kitchen";
 import { KitchenPhotoField } from "./KitchenPhotoField";
 import { Spinner } from "./Spinner";
@@ -38,8 +38,8 @@ export function MerchantEditForm({
   const [stale, setStale] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Values the database rejects (an old category, say) would otherwise show as a blank select.
-  const categoryKnown = MERCHANT_CATEGORIES.some((c) => c.id === category);
+  // A category no longer offered (Bakery, say) would otherwise show as a blank select.
+  const notOffered = notOfferedCategoryOption(category);
   const cuisineKnown = CUISINE_TYPES.some((c) => c.id === cuisineType);
 
   function edited<T>(set: (v: T) => void) {
@@ -109,7 +109,7 @@ export function MerchantEditForm({
             className="w-full rounded-lg border px-3 py-2 text-sm"
             style={inputStyle}
           >
-            {!categoryKnown && <option value={category}>{category} (no longer offered, pick one)</option>}
+            {notOffered && <option value={category}>{notOffered}</option>}
             {MERCHANT_CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}

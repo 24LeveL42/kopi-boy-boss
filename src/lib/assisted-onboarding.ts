@@ -25,7 +25,7 @@
  */
 import type { AnyClient } from "./admin-guard.ts";
 import type { CuisineType, MenuItem, MerchantCategory } from "./types-kitchen.ts";
-import { MERCHANT_CATEGORIES, optionalUrl, PHOTO_MAX_BYTES, validateKitchenProfile, validateMenuItem, type MenuItemFields } from "./kitchen-admin.ts";
+import { MERCHANT_CATEGORIES, optionalUrl, RETIRED_MERCHANT_CATEGORIES, PHOTO_MAX_BYTES, validateKitchenProfile, validateMenuItem, type MenuItemFields } from "./kitchen-admin.ts";
 import { CATEGORY_MAX, cleanCategory, NOTE_MAX, previewCsv, type CsvError, type ImportMode } from "./menu-csv.ts";
 import { BULK_APPLY_MAX, isOwnAssistedPhotoUrl } from "./bulk-photos.ts";
 
@@ -914,7 +914,10 @@ export function assistedPhotoPath(
 
 // --- Labels ---
 
-export const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(MERCHANT_CATEGORIES.map((c) => [c.id, c.label]));
+/** Offered and retired categories (a draft or kitchen may still be Bakery). */
+export const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
+  [...MERCHANT_CATEGORIES, ...RETIRED_MERCHANT_CATEGORIES].map((c) => [c.id, c.label])
+);
 
 export const SHOP_STATUS_LABEL: Record<AssistedShopStatus, string> = {
   draft: "Draft",

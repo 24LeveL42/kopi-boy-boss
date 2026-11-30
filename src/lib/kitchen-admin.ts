@@ -21,13 +21,38 @@ import type { AnyClient } from "./admin-guard.ts";
 import type { CuisineType, MenuItem, MerchantCategory } from "./types-kitchen.ts";
 import { NO_PAYNOW_MESSAGE } from "./kitchen-go-live.ts";
 
+/** The categories HQ can pick, in the order the forms show them. */
 export const MERCHANT_CATEGORIES: readonly { id: MerchantCategory; label: string }[] = [
   { id: "home-cook", label: "Home Cook" },
   { id: "hawker", label: "Hawker" },
-  { id: "bakery", label: "Bakery" },
+  { id: "restaurant", label: "Restaurant" },
   { id: "vegetarian", label: "Vegetarian" },
   { id: "drinks-desserts", label: "Drinks & Desserts" },
 ];
+
+/**
+ * No longer offered, but a kitchen or draft may still have one until its
+ * rows are moved (the database still allows it). Shown with its label;
+ * saving asks HQ to pick an offered category, named in `replacedBy`.
+ */
+export const RETIRED_MERCHANT_CATEGORIES: readonly { id: MerchantCategory; label: string; replacedBy: MerchantCategory }[] = [
+  { id: "bakery", label: "Bakery", replacedBy: "drinks-desserts" },
+];
+
+/** The label for any category slug, offered or retired; an unknown slug as it is. */
+export function merchantCategoryLabel(slug: string): string {
+  return [...MERCHANT_CATEGORIES, ...RETIRED_MERCHANT_CATEGORIES].find((c) => c.id === slug)?.label ?? slug;
+}
+
+/**
+ * The text of the extra select option for a value the form no longer offers
+ * (a retired or unknown category), so it doesn't show as a blank or as the
+ * first option. null when the value is offered.
+ */
+export function notOfferedCategoryOption(slug: string): string | null {
+  if (MERCHANT_CATEGORIES.some((c) => c.id === slug)) return null;
+  return `${merchantCategoryLabel(slug)} (no longer offered, pick another)`;
+}
 
 export const CUISINE_TYPES: readonly { id: CuisineType; label: string }[] = [
   { id: "chinese", label: "Chinese" },
@@ -111,7 +136,16 @@ export function validateKitchenProfile(input: unknown): Checked<KitchenProfile> 
     return { ok: false, message: `Business name can be at most ${BUSINESS_NAME_MAX} characters.` };
   }
   const category = MERCHANT_CATEGORIES.find((c) => c.id === p.category)?.id;
-  if (!category) return { ok: false, message: "Pick a category." };
+  if (!category) {
+    const retired = RETIRED_MERCHANT_CATEGORIES.find((c) => c.id === p.category);
+    if (retired) {
+      return {
+        ok: false,
+        message: `${retired.label} is no longer offered. Pick a category: ${merchantCategoryLabel(retired.replacedBy)} replaces it.`,
+      };
+    }
+    return { ok: false, message: "Pick a category." };
+  }
   const cuisine_type = CUISINE_TYPES.find((c) => c.id === p.cuisine_type)?.id;
   if (!cuisine_type) return { ok: false, message: "Pick a cuisine." };
   if (typeof p.is_halal !== "boolean") return { ok: false, message: "Halal must be yes or no." };

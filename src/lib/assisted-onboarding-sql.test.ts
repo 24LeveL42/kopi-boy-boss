@@ -1682,3 +1682,235 @@ describe("sign-in link — functions", () => {
     await live.close();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Shop category "Restaurant", phase 1 (docs/supabase-shop-category-restaurant.sql)
+// and its live test. Built on the live stack: the UEN-later claim (the text
+// live runs, fingerprint 50b8a1a6...) and the five categories of today.
+// ---------------------------------------------------------------------------
+
+const CATEGORY = read("supabase-shop-category-restaurant.sql");
+const CATEGORY_LIVE_TEST = read("supabase-shop-category-restaurant-live-test.sql");
+const CLAIM_SIG = "public.assisted_claim_complete(text, text, uuid, text, text)";
+const CLAIM_LIVE_FP = "50b8a1a61596dfd1c85880c1a0fdd763";
+const CLAIM_NEW_FP = "4f3478b1c43d86db9f1e81d88dde7c96";
+const TEST_PARATA = "24fd6ea3-abd2-4e0a-a8de-83e725a1351e";
+const OTHER_COOK = id(960);
+const FIVE = ["bakery", "drinks-desserts", "hawker", "home-cook", "vegetarian"];
+const SIX = ["bakery", "drinks-desserts", "hawker", "home-cook", "restaurant", "vegetarian"];
+
+/** Live as it is today: the UEN-later stack, TEST Parata and one other (real) kitchen. */
+async function categoryStack(): Promise<PGlite> {
+  const d = await uenStack();
+  assert.equal((await runScript(d, UEN_LATER)).result, "UEN LATER INSTALLED");
+  await d.exec(`
+    insert into auth.users (id, raw_user_meta_data) values ('${TEST_PARATA}', '{}'), ('${OTHER_COOK}', '{}');
+    update public.profiles set role = 'cook' where id in ('${TEST_PARATA}', '${OTHER_COOK}');
+    insert into public.kitchens (id, business_name, category, cuisine_type, description, is_live, acknowledged_terms_at) values
+      ('${TEST_PARATA}', 'TEST Parata', 'home-cook', 'indian', 'Prata', false, now()),
+      ('${OTHER_COOK}', 'KS Bakes', 'bakery', 'western', 'Buns', true, now());
+    insert into public.menu_items (kitchen_id, name, price) values ('${TEST_PARATA}', 'Egg prata', 2.50), ('${OTHER_COOK}', 'Bun', 1.20);
+  `);
+  return d;
+}
+
+/** The allowed values of each CHECK on <table>.category, and its name. */
+async function categoryCheck(d: PGlite, table: string): Promise<{ name: string; values: string[] }[]> {
+  const rows = (await d.query<{ name: string; def: string }>(
+    `select c.conname as name, pg_get_constraintdef(c.oid) as def from pg_constraint c
+     join pg_attribute a on a.attrelid = c.conrelid and a.attname = 'category' and a.attnum = any (c.conkey)
+     where c.conrelid = $1::regclass and c.contype = 'c' order by 1`,
+    [`public.${table}`]
+  )).rows;
+  return rows.map((r) => ({ name: r.name, values: [...r.def.matchAll(/'([a-z-]+)'::text/g)].map((m) => m[1]).sort() }));
+}
+
+/** Every public function's text and grants, every constraint, policy, trigger and table grant, and every row of the touched tables. */
+async function categorySnapshot(d: PGlite) {
+  const all = async (sql: string) => (await d.query<Record<string, string>>(sql)).rows;
+  return {
+    functions: await all(`select p.oid::regprocedure::text as sig, md5(replace(pg_get_functiondef(p.oid), E'\\r', '') || coalesce(p.proacl::text, '')) as fp
+                          from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' order by 1`),
+    constraints: await all(`select conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid) as c from pg_constraint where conrelid <> 0 order by 1`),
+    policies: await all(`select schemaname || '.' || tablename || ':' || policyname as p from pg_policies order by 1`),
+    triggers: await all(`select tgrelid::regclass::text || ':' || tgname || ':' || tgenabled::text as t from pg_trigger where not tgisinternal order by 1`),
+    acls: await all(`select c.oid::regclass::text || ':' || coalesce(c.relacl::text, '') as a from pg_class c
+                     where c.relnamespace in ('public'::regnamespace, 'auth'::regnamespace) and c.relkind in ('r', 'v') order by 1`),
+    rows: await all(`select (select coalesce(string_agg(k::text, '|' order by k.id), '') from public.kitchens k) kitchens,
+                            (select coalesce(string_agg(s::text, '|' order by s.id), '') from public.assisted_shops s) shops,
+                            (select coalesce(string_agg(a::text, '|' order by a.id), '') from public.cook_applications a) apps`),
+  };
+}
+
+describe("shop category Restaurant — install", () => {
+  it("the claim in the file is the live text plus exactly one line", () => {
+    const lines = (s: string) => s.split("\n");
+    const live = lines(functionText(UEN_LATER, "assisted_claim_complete"));
+    const mine = lines(functionText(CATEGORY, "assisted_claim_complete"));
+    assert.deepEqual(live.filter((l) => !mine.includes(l)), []);
+    assert.deepEqual(mine.filter((l) => !live.includes(l)), ["      when 'restaurant' then 'Restaurant'"]);
+    assert.equal(mine.length, live.length + 1);
+    assert.equal(UEN_PINS.after.assisted_claim_complete, CLAIM_LIVE_FP, "the live pin this file starts from");
+  });
+
+  it("installs: both CHECKs gain restaurant under their own names, the claim gets the new fingerprint and keeps its grants, nothing else changes; a re-run changes nothing (CRLF too)", async () => {
+    const d = await categoryStack();
+    assert.deepEqual(await categoryCheck(d, "kitchens"), [{ name: "kitchens_category_check", values: FIVE }]);
+    assert.deepEqual(await categoryCheck(d, "assisted_shops"), [{ name: "assisted_shops_category_check", values: FIVE }]);
+    assert.equal((await fingerprints(d, ["assisted_claim_complete"])).assisted_claim_complete, CLAIM_LIVE_FP);
+    const before = await categorySnapshot(d);
+
+    assert.deepEqual(await runScript(d, CATEGORY), { result: "SHOP CATEGORY RESTAURANT INSTALLED", error: null });
+    assert.deepEqual(await categoryCheck(d, "kitchens"), [{ name: "kitchens_category_check", values: SIX }]);
+    assert.deepEqual(await categoryCheck(d, "assisted_shops"), [{ name: "assisted_shops_category_check", values: SIX }]);
+    assert.equal((await fingerprints(d, ["assisted_claim_complete"])).assisted_claim_complete, CLAIM_NEW_FP);
+
+    const after = await categorySnapshot(d);
+    const notClaim = (s: typeof before) => s.functions.filter((f) => !f.sig.startsWith("assisted_claim_complete("));
+    assert.deepEqual(notClaim(after), notClaim(before), "no other function or grant changed");
+    assert.equal(after.functions.length, before.functions.length);
+    const otherConstraints = (s: typeof before) =>
+      s.constraints.map((c) => c.c).filter((c) => !/^(kitchens:kitchens_category_check|assisted_shops:assisted_shops_category_check):/.test(c));
+    assert.deepEqual(otherConstraints(after), otherConstraints(before), "no other constraint changed");
+    assert.deepEqual([after.policies, after.triggers, after.acls, after.rows], [before.policies, before.triggers, before.acls, before.rows]);
+
+    assert.deepEqual(await runScript(d, CATEGORY), { result: "SHOP CATEGORY RESTAURANT INSTALLED", error: null });
+    assert.deepEqual(await runScript(d, CATEGORY.replace(/\n/g, "\r\n")), { result: "SHOP CATEGORY RESTAURANT INSTALLED", error: null });
+    assert.deepEqual(await categorySnapshot(d), after, "a re-run changes nothing");
+    await d.close();
+  });
+
+  it("pasted with Windows line endings over CRLF live text, it installs the same", async () => {
+    const d = await uenStack(true);
+    assert.equal((await runScript(d, UEN_LATER.replace(/\n/g, "\r\n"))).result, "UEN LATER INSTALLED");
+    assert.deepEqual(await runScript(d, CATEGORY.replace(/\n/g, "\r\n")), { result: "SHOP CATEGORY RESTAURANT INSTALLED", error: null });
+    assert.equal((await fingerprints(d, ["assisted_claim_complete"])).assisted_claim_complete, CLAIM_NEW_FP);
+    assert.deepEqual((await categoryCheck(d, "kitchens"))[0].values, SIX);
+    await d.close();
+  });
+
+  it("the assisted_shops CHECK is found by its column, whatever it is called, and keeps that name", async () => {
+    const d = await categoryStack();
+    await d.exec("alter table public.assisted_shops rename constraint assisted_shops_category_check to some_other_name");
+    assert.equal((await runScript(d, CATEGORY)).result, "SHOP CATEGORY RESTAURANT INSTALLED");
+    assert.deepEqual(await categoryCheck(d, "assisted_shops"), [{ name: "some_other_name", values: SIX }]);
+    await d.close();
+  });
+
+  const refusals: [string, string, RegExp][] = [
+    ["the claim differs from the live text", "", /^Stopped: public\.assisted_claim_complete\(text, text, uuid, text, text\) is not the version this file was written for .*Nothing was changed/],
+    [
+      "kitchens allows other values",
+      "alter table public.kitchens drop constraint kitchens_category_check, add constraint kitchens_category_check check (category in ('home-cook','hawker','bakery','vegetarian','drinks-desserts','bulk-orders'))",
+      /^Stopped: kitchens\.category allows bakery, bulk-orders, .* not the five categories .*Nothing was changed/,
+    ],
+    [
+      "kitchens' CHECK has another name",
+      "alter table public.kitchens rename constraint kitchens_category_check to kitchens_cat",
+      /^Stopped: the CHECK on kitchens\.category is called kitchens_cat, not kitchens_category_check\. Nothing was changed/,
+    ],
+    [
+      "there are two CHECKs on assisted_shops.category",
+      "alter table public.assisted_shops add constraint extra_category_check check (category <> 'x')",
+      /^Stopped: expected exactly one CHECK on assisted_shops\.category, found 2\. Nothing was changed/,
+    ],
+    [
+      "the CHECK is not a simple list",
+      "alter table public.kitchens drop constraint kitchens_category_check, add constraint kitchens_category_check check (category in ('home-cook','hawker','bakery','vegetarian','drinks-desserts') and length(category) < 20)",
+      /^Stopped: the CHECK kitchens_category_check on kitchens\.category is not the simple list .*Nothing was changed/,
+    ],
+    [
+      "another function also lists the categories",
+      "create function public.category_tile(p text) returns text language sql as $$ select case p when 'bakery' then 'Bakery' end $$",
+      /^Stopped: these also list the shop categories .*function category_tile\(text\).*Nothing was changed/,
+    ],
+    [
+      "a view lists them",
+      "create view public.bakeries as select id from public.kitchens where category = 'bakery'",
+      /^Stopped: these also list the shop categories .*view public\.bakeries.*Nothing was changed/,
+    ],
+    [
+      "another table has a CHECK with bakery",
+      "alter table public.cook_applications add constraint cook_applications_business_type_check check (business_type in ('Home Cook','Hawker','Bakery','Vegetarian','Drinks & Desserts'))",
+      /^Stopped: these also list the shop categories .*constraint cook_applications\.cook_applications_business_type_check.*Nothing was changed/,
+    ],
+  ];
+  for (const [label, setup, message] of refusals) {
+    it(`stops with nothing changed when ${label}`, async () => {
+      const d = await categoryStack();
+      if (setup) await d.exec(setup);
+      else await drift(d, CLAIM_SIG);
+      const before = await categorySnapshot(d);
+      const { result, error } = await runScript(d, CATEGORY);
+      assert.equal(result, null);
+      assert.match(error ?? "", message);
+      assert.deepEqual(await categorySnapshot(d), before, "nothing changed");
+      await d.close();
+    });
+  }
+
+  it("the post-install check refuses to commit when the claim came out different", async () => {
+    const d = await categoryStack();
+    const before = await categorySnapshot(d);
+    // "\n" first: the header comment quotes the same line.
+    const tampered = CATEGORY.replace("\n      when 'restaurant' then 'Restaurant'\n", "\n      when 'restaurant' then 'Restaurants'\n");
+    assert.notEqual(tampered, CATEGORY);
+    assert.match((await runScript(d, tampered)).error ?? "", /^Stopped: public\.assisted_claim_complete.* is not as expected after the change/);
+    assert.deepEqual(await categorySnapshot(d), before);
+    await d.close();
+  });
+});
+
+describe("shop category Restaurant — live test", () => {
+  it("refuses before the file is installed", async () => {
+    const d = await categoryStack();
+    assert.match((await runScript(d, CATEGORY_LIVE_TEST)).error ?? "", /^REFUSED: run docs\/supabase-shop-category-restaurant\.sql first/);
+    await d.close();
+  });
+
+  it("passes after install and rolls everything back (CRLF too)", async () => {
+    const d = await categoryStack();
+    assert.equal((await runScript(d, CATEGORY)).result, "SHOP CATEGORY RESTAURANT INSTALLED");
+    const before = await categorySnapshot(d);
+    const counts = async () =>
+      (await d.query(`select (select count(*)::int from auth.users) users, (select count(*)::int from public.assisted_shops) shops,
+                             (select count(*)::int from public.assisted_claim_tokens) tokens, (select count(*)::int from public.assisted_claim_attempts) attempts,
+                             (select count(*)::int from public.assisted_onboarding_audit) audit, (select count(*)::int from public.kitchen_admin_audit) kitchen_audit,
+                             (select count(*)::int from public.menu_items) items, (select count(*)::int from public.kitchen_addresses) addresses`)).rows[0];
+    const countsBefore = await counts();
+    for (const sql of [CATEGORY_LIVE_TEST, CATEGORY_LIVE_TEST.replace(/\n/g, "\r\n")]) {
+      const { error } = await runScript(d, sql);
+      assert.match(error ?? "(no closing exception)", /^TEST OK, rolled back/);
+      assert.deepEqual(await counts(), countsBefore);
+      assert.deepEqual(await categorySnapshot(d), before);
+    }
+    await d.close();
+  });
+
+  it("refuses when the test kitchen isn't a TEST kitchen, or the test mobile has an open draft", async () => {
+    const d = await categoryStack();
+    assert.equal((await runScript(d, CATEGORY)).result, "SHOP CATEGORY RESTAURANT INSTALLED");
+    await d.exec(`update public.kitchens set business_name = 'Parata' where id = '${TEST_PARATA}'`);
+    assert.match((await runScript(d, CATEGORY_LIVE_TEST)).error ?? "", /^REFUSED: "Parata" is not a TEST kitchen/);
+    await d.exec(`update public.kitchens set business_name = 'TEST Parata' where id = '${TEST_PARATA}'`);
+    await d.exec(
+      `insert into public.assisted_shops (business_name, category, cuisine_type, owner_name, owner_mobile, created_by) values ('Real', 'hawker', 'chinese', 'Real Owner', '89999992', '${ADMIN}')`
+    );
+    assert.match((await runScript(d, CATEGORY_LIVE_TEST)).error ?? "", /^REFUSED: a real open draft uses the test mobile number 89999992/);
+    await d.close();
+  });
+
+  it("catches a claim that still maps restaurant to no business_type (on behaviour, not only the fingerprint)", async () => {
+    const d = await categoryStack();
+    // The install without the new line and with its fingerprint checks switched off.
+    const noLine = CATEGORY.replace("\n      when 'restaurant' then 'Restaurant'\n", "\n")
+      .replace(/if v_fp not in \('[0-9a-f]{32}', '[0-9a-f]{32}'\) then/, "if false then")
+      .replace(/if v_fp <> '[0-9a-f]{32}' then/, "if false then");
+    assert.equal((await runScript(d, noLine)).result, "SHOP CATEGORY RESTAURANT INSTALLED");
+    const realFp = (await fingerprints(d, ["assisted_claim_complete"])).assisted_claim_complete;
+    assert.notEqual(realFp, CLAIM_NEW_FP);
+    const { error } = await runScript(d, CATEGORY_LIVE_TEST.replaceAll(CLAIM_NEW_FP, realFp));
+    assert.match(error ?? "", /^FAIL 3: no approved application with business_type Restaurant \(got NULL\)/);
+    await d.close();
+  });
+});
