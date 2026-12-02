@@ -23,6 +23,7 @@ const MAIN_LINKS: { label: string; href: string; count?: CountKey; tone?: "neutr
   { label: "Onboarding pipeline", href: "/merchants/pipeline" },
   { label: "Assisted onboarding", href: "/merchants/assisted" },
   { label: "Riders", href: "/riders", count: "pendingRiders", tone: "amber" },
+  { label: "Rider Announcements", href: "/rider-announcements" },
   { label: "Customers", href: "/customers" },
   { label: "Billing (off)", href: "/subscriptions" },
   { label: "Registration analytics", href: "/registration-analytics" },

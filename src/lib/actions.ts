@@ -41,6 +41,14 @@ import {
   type IssueSigninLinkResult,
   type SimpleResult,
 } from "@/lib/assisted-onboarding";
+import {
+  archiveWith,
+  publishWith,
+  saveDraftWith,
+  setSentWith,
+  type SaveResult as AnnouncementSaveResult,
+  type SimpleResult as AnnouncementResult,
+} from "@/lib/rider-announcements";
 
 /*
  * Every export here is a server action: reachable by a direct POST, not just
@@ -386,5 +394,44 @@ export async function cancelAssistedShop(shopId: string, reason: string): Promis
   const { supabase } = await assertAdmin();
   const result = await cancelDraftShopWith(supabase, shopId, reason);
   if (result.ok) revalidateAssisted(shopId);
+  return result;
+}
+
+/*
+ * Rider Announcements (docs/supabase-rider-announcements.sql). Drafts are
+ * edited, then published (riders see it in the Partner app) or archived.
+ * Sending is manual: HQ clicks each rider's WhatsApp link and ticks "Sent".
+ * Nothing here sends a message.
+ */
+function revalidateAnnouncement(id?: string) {
+  revalidatePath("/rider-announcements");
+  if (id) revalidatePath(`/rider-announcements/${id}`);
+}
+
+export async function saveRiderAnnouncement(id: string | null, input: unknown): Promise<AnnouncementSaveResult> {
+  const { supabase } = await assertAdmin();
+  const result = await saveDraftWith(supabase, id, input);
+  if (result.ok) revalidateAnnouncement(result.id);
+  return result;
+}
+
+export async function publishRiderAnnouncement(id: string): Promise<AnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await publishWith(supabase, id);
+  if (result.ok) revalidateAnnouncement(id);
+  return result;
+}
+
+export async function archiveRiderAnnouncement(id: string): Promise<AnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await archiveWith(supabase, id);
+  if (result.ok) revalidateAnnouncement(id);
+  return result;
+}
+
+export async function setRiderAnnouncementSent(announcementId: string, riderId: string, sent: boolean): Promise<AnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await setSentWith(supabase, announcementId, riderId, sent);
+  if (result.ok) revalidateAnnouncement(announcementId);
   return result;
 }
