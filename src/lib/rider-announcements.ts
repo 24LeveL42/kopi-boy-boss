@@ -88,9 +88,13 @@ export function countLinkPlaceholders(text: string): number {
   return text.split(LINK_PLACEHOLDER).length - 1;
 }
 
-/** The message HQ sends: the template with its one {LINK} replaced by the announcement's link. */
+/**
+ * The message HQ sends: the template with its one {LINK} replaced by the
+ * announcement's link, then **bold** turned into WhatsApp's *bold*. Only the
+ * markers change, never a word; the stored template keeps its ** as typed.
+ */
 export function whatsappMessageFor(template: string, announcementId: string): string {
-  return template.replace(LINK_PLACEHOLDER, announcementLink(announcementId));
+  return template.replace(LINK_PLACEHOLDER, announcementLink(announcementId)).replace(/\*\*(.+?)\*\*/g, "*$1*");
 }
 
 /**

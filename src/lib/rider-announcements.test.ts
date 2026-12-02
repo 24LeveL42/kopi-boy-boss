@@ -156,6 +156,28 @@ test("the message HQ sends carries exactly ONE web address: the announcement lin
   assert.ok(!sent.includes(LINK_PLACEHOLDER) && !sent.includes("[Open Partner App"));
 });
 
+test("the sent message uses WhatsApp bold (*text*): no **, the same words, one URL; the template is unchanged", () => {
+  const before = FIRST_ANNOUNCEMENT_WHATSAPP;
+  const sent = whatsappMessageFor(FIRST_ANNOUNCEMENT_WHATSAPP, ANN_ID);
+  assert.ok(!sent.includes("**"));
+  assert.equal(countUrls(sent), 1);
+  assert.ok(sent.startsWith("*📢 KOPI BOY – IMPORTANT RIDER ANNOUNCEMENT*\n"));
+  assert.ok(sent.includes("launch on *22 December 2026*."));
+  assert.ok(sent.endsWith("\n*Kopi Boy Team 🛵❤️*"));
+  // Only the markers changed: drop every * and the texts match word for word.
+  const words = (s: string) => s.replace(/\*/g, "");
+  assert.equal(words(sent), words(APPROVED_WHATSAPP.replace(APPROVED_LINK_LINE, announcementLink(ANN_ID))));
+  // Nothing stored or shown in the Partner app changes.
+  assert.equal(FIRST_ANNOUNCEMENT_WHATSAPP, before);
+  assert.equal(FIRST_ANNOUNCEMENT_WHATSAPP, APPROVED_WHATSAPP.replace(APPROVED_LINK_LINE, LINK_PLACEHOLDER));
+  assert.equal(FIRST_ANNOUNCEMENT.whatsapp_message.match(/\*\*/g)?.length, 6);
+  assert.equal(FIRST_ANNOUNCEMENT_BODY, APPROVED_ANNOUNCEMENT);
+  // The wa.me link carries the converted message.
+  const url = whatsappSendUrl("91234567", sent)!;
+  assert.equal(new URL(url).searchParams.get("text"), sent);
+  assert.ok(!new URL(url).searchParams.get("text")!.includes("**"));
+});
+
 test("Send on WhatsApp: wa.me/65XXXXXXXX?text=<url-encoded message>", () => {
   const message = whatsappMessageFor(FIRST_ANNOUNCEMENT_WHATSAPP, ANN_ID);
   const url = whatsappSendUrl("+65 9123-4567", message)!;
