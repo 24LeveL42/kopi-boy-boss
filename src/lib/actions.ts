@@ -8,9 +8,11 @@ import { setActiveWith } from "@/lib/partner-status";
 import { setRiderRegionsWith, type SaveResult } from "@/lib/regions";
 import {
   addMenuItemWith,
+  saveKitchenLogoWith,
   saveKitchenProfileWith,
   setMenuItemHiddenWith,
   updateMenuItemWith,
+  type KitchenLogoResult,
   type KitchenProfile,
   type KitchenSaveResult,
   type MenuItemInput,
@@ -215,6 +217,14 @@ export async function saveKitchenProfile(
   const blocked = await goLiveProblemWith(supabase, kitchenId, wantsLive);
   if (blocked) return { ok: false, message: blocked };
   const result = await saveKitchenProfileWith(supabase, kitchenId, loadedUpdatedAt, profile);
+  if (result.ok) revalidateKitchen(kitchenId);
+  return result;
+}
+
+/** HQ sets or removes a kitchen's shop icon (kitchens.logo_image) on its own, read back after saving. */
+export async function saveKitchenLogo(kitchenId: string, loadedUpdatedAt: string, logoImage: string | null): Promise<KitchenLogoResult> {
+  const { supabase } = await assertAdmin();
+  const result = await saveKitchenLogoWith(supabase, kitchenId, loadedUpdatedAt, logoImage);
   if (result.ok) revalidateKitchen(kitchenId);
   return result;
 }

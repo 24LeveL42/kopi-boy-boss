@@ -29,38 +29,10 @@ export function KitchenPhotoField({
   onChange: (url: string) => void;
   disabled?: boolean;
   /** Where to upload instead of <kitchenId>/hq/ (assisted drafts). */
-  uploadPath?: (file: { type: string; size: number }, uuid: string) => { ok: true; path: string } | { ok: false; message: string };
+  uploadPath?: UploadPath;
 }) {
   const inputId = useId();
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setError(null);
-    const uuid = crypto.randomUUID();
-    const target = uploadPath ? uploadPath(file, uuid) : hqPhotoPath(kitchenId, file, uuid);
-    if (!target.ok) {
-      setError(target.message);
-      return;
-    }
-    setUploading(true);
-    try {
-      const storage = createClient().storage.from("kitchen-photos");
-      const { error: uploadError } = await storage.upload(target.path, file, { contentType: file.type, upsert: false });
-      if (uploadError) {
-        setError(`Upload failed: ${uploadError.message}`);
-        return;
-      }
-      onChange(storage.getPublicUrl(target.path).data.publicUrl);
-    } catch (err) {
-      setError(`Upload failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setUploading(false);
-    }
-  }
+  const { upload, uploading, error } = useKitchenPhotoUpload(kitchenId, onChange, uploadPath);
 
   return (
     <div className="space-y-2">
@@ -125,4 +97,46 @@ export function KitchenPhotoField({
       )}
     </div>
   );
+}
+
+type UploadPath = (file: { type: string; size: number }, uuid: string) => { ok: true; path: string } | { ok: false; message: string };
+
+/**
+ * The upload half of KitchenPhotoField, shared with the shop icon box:
+ * checks the file (JPG/PNG/WebP, 5 MB), uploads it to kitchen-photos at
+ * <kitchenId>/hq/<uuid>.<ext> (or uploadPath), and hands the public URL to
+ * onUploaded. Pass `upload` to a file input's onChange.
+ */
+export function useKitchenPhotoUpload(kitchenId: string, onUploaded: (url: string) => void, uploadPath?: UploadPath) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    const uuid = crypto.randomUUID();
+    const target = uploadPath ? uploadPath(file, uuid) : hqPhotoPath(kitchenId, file, uuid);
+    if (!target.ok) {
+      setError(target.message);
+      return;
+    }
+    setUploading(true);
+    try {
+      const storage = createClient().storage.from("kitchen-photos");
+      const { error: uploadError } = await storage.upload(target.path, file, { contentType: file.type, upsert: false });
+      if (uploadError) {
+        setError(`Upload failed: ${uploadError.message}`);
+        return;
+      }
+      onUploaded(storage.getPublicUrl(target.path).data.publicUrl);
+    } catch (err) {
+      setError(`Upload failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return { upload, uploading, error, setError };
 }

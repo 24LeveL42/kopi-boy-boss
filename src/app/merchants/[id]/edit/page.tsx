@@ -14,9 +14,10 @@ import {
   KITCHEN_AUDIT_COLUMNS,
   kitchenLoadProblem,
   MERCHANT_EDIT_KITCHEN_COLUMNS,
+  MERCHANT_EDIT_LOGO_COLUMNS,
   MERCHANT_EDIT_MENU_COLUMNS,
 } from "@/lib/kitchen-columns";
-import type { AuditRow } from "@/lib/kitchen-admin";
+import { shopIconLoad, type AuditRow } from "@/lib/kitchen-admin";
 import type { Kitchen, MenuItem } from "@/lib/types-kitchen";
 
 function BackLink() {
@@ -33,9 +34,11 @@ export default async function EditMerchantPage({ params }: { params: Promise<{ i
   if (!user) return <LoginForm />;
   if (!(await hasAdminRole(supabase))) return <NotAuthorized />;
 
-  const [{ data: merchant }, kitchenResult, itemsResult, auditResult, hasPaynow, uenStatus] = await Promise.all([
+  const [{ data: merchant }, kitchenResult, logoResult, itemsResult, auditResult, hasPaynow, uenStatus] = await Promise.all([
     supabase.from("profiles").select("id, full_name").eq("id", id).maybeSingle<{ id: string; full_name: string | null }>(),
     supabase.from("kitchens").select(MERCHANT_EDIT_KITCHEN_COLUMNS).eq("id", id).maybeSingle<Kitchen>(),
+    // On its own: if the shop icon column isn't installed, only the icon box is hidden.
+    supabase.from("kitchens").select(MERCHANT_EDIT_LOGO_COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("menu_items").select(MERCHANT_EDIT_MENU_COLUMNS).eq("kitchen_id", id).order("created_at").returns<MenuItem[]>(),
     supabase
       .from("kitchen_admin_audit")
@@ -93,7 +96,7 @@ export default async function EditMerchantPage({ params }: { params: Promise<{ i
         <h2 className="mb-4 text-base font-semibold" style={{ color: "var(--oc-text)" }}>
           Kitchen details
         </h2>
-        <MerchantEditForm existingKitchen={kitchen} hasPaynow={hasPaynow} />
+        <MerchantEditForm existingKitchen={kitchen} hasPaynow={hasPaynow} shopIcon={shopIconLoad(logoResult)} />
       </Card>
 
       <Card className="mb-4 p-5">

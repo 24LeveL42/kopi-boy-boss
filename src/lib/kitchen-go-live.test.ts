@@ -85,7 +85,7 @@ test("the edit form locks Live (ticking only) without PayNow; the page passes on
   assert.match(form, /disabled=\{saving \|\| \(liveLocked && !isLive\)\}/);
   const page = src("../app/merchants/[id]/edit/page.tsx");
   assert.match(page, /kitchenHasPaynowWith\(supabase, id\)/);
-  assert.match(page, /<MerchantEditForm existingKitchen=\{kitchen\} hasPaynow=\{hasPaynow\} \/>/);
+  assert.match(page, /<MerchantEditForm existingKitchen=\{kitchen\} hasPaynow=\{hasPaynow\} shopIcon=\{shopIconLoad\(logoResult\)\} \/>/);
   // No UEN lock: a missing UEN never stops HQ ticking Live.
   assert.doesNotMatch(form, /uenLocked|uenPending|UEN pending/);
   assert.match(form, /A business UEN is optional and never blocks Live\./);

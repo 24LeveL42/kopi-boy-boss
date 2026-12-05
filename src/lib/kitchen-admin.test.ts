@@ -14,8 +14,10 @@ import {
   merchantCategoryLabel,
   notOfferedCategoryOption,
   RETIRED_MERCHANT_CATEGORIES,
+  saveKitchenLogoWith,
   saveKitchenProfileWith,
   setMenuItemHiddenWith,
+  shopIconLoad,
   STALE_ITEM_MESSAGE,
   STALE_KITCHEN_MESSAGE,
   updateMenuItemWith,
@@ -399,4 +401,73 @@ test("the edit page never shows the menu editor over a failed menu read", () => 
   const gate = page.indexOf("itemsResult.error ?");
   const editor = page.indexOf("<MenuItemsEditor");
   assert.ok(gate > 0 && gate < editor);
+});
+
+// --- Shop icon (kitchens.logo_image) ---
+
+const ICON = "https://example.supabase.co/storage/v1/object/public/kitchen-photos/x/hq/icon.png";
+
+test("shop icon save updates only logo_image, with the stale check, then reads the row back", async () => {
+  const { client, calls } = fakeSupabase({
+    "kitchens.update": ok([{ id: KITCHEN, updated_at: SAVED }]),
+    "kitchens.select": ok({ logo_image: ICON, updated_at: SAVED }),
+  });
+  const r = await saveKitchenLogoWith(client, KITCHEN, LOADED, `  ${ICON}  `);
+  assert.deepEqual(r, { ok: true, updatedAt: SAVED, logoImage: ICON });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].op, "update");
+  assert.deepEqual(calls[0].values, { logo_image: ICON });
+  assert.deepEqual(calls[0].filters, [["id", KITCHEN], ["updated_at", LOADED]]);
+  assert.equal(calls[1].op, "select");
+  assert.equal(calls[1].columns, "logo_image, updated_at");
+  assert.deepEqual(calls[1].filters, [["id", KITCHEN]]);
+});
+
+test("removing the shop icon saves null", async () => {
+  const { client, calls } = fakeSupabase({
+    "kitchens.update": ok([{ id: KITCHEN, updated_at: SAVED }]),
+    "kitchens.select": ok({ logo_image: null, updated_at: SAVED }),
+  });
+  for (const empty of [null, "", "  "]) {
+    const r = await saveKitchenLogoWith(client, KITCHEN, LOADED, empty);
+    assert.deepEqual(r, { ok: true, updatedAt: SAVED, logoImage: null });
+  }
+  assert.deepEqual(calls[0].values, { logo_image: null });
+});
+
+test("shop icon: an error unless the read-back shows the new value", async () => {
+  for (const back of [ok({ logo_image: "https://old/icon.png", updated_at: SAVED }), ok(null), fail("permission denied for column logo_image")]) {
+    const { client } = fakeSupabase({ "kitchens.update": ok([{ id: KITCHEN, updated_at: SAVED }]), "kitchens.select": back });
+    const r = await saveKitchenLogoWith(client, KITCHEN, LOADED, ICON);
+    assert.equal(r.ok, false);
+    assert.match((r as { message: string }).message, /didn't change|couldn't read it back/);
+  }
+});
+
+test("shop icon: stale edit, refusals and bad input", async () => {
+  const stale = fakeSupabase({ "kitchens.update": ok([]) });
+  assert.deepEqual(await saveKitchenLogoWith(stale.client, KITCHEN, LOADED, ICON), { ok: false, message: STALE_KITCHEN_MESSAGE, stale: true });
+  assert.equal(stale.calls.length, 1);
+
+  const refused = fakeSupabase({ "kitchens.update": fail("HQ cannot change logo_image on a kitchen") });
+  const r = await saveKitchenLogoWith(refused.client, KITCHEN, LOADED, ICON);
+  assert.match((r as { message: string }).message, /HQ can't change logo_image/);
+
+  for (const [id, stamp, url, re] of [
+    ["nope", LOADED, ICON, /invalid kitchen/],
+    [KITCHEN, "", ICON, /Reload the page/],
+    [KITCHEN, LOADED, "javascript:alert(1)", /shop icon/],
+  ] as const) {
+    const f = fakeSupabase({});
+    const out = await saveKitchenLogoWith(f.client, id, stamp, url);
+    assert.match((out as { message: string }).message, re);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+test("shopIconLoad hides the box when the column is missing or unreadable", () => {
+  assert.deepEqual(shopIconLoad({ data: null, error: { message: "column kitchens.logo_image does not exist" } }), { available: false });
+  assert.deepEqual(shopIconLoad({ data: null, error: null }), { available: false });
+  assert.deepEqual(shopIconLoad({ data: { logo_image: null }, error: null }), { available: true, logoImage: null });
+  assert.deepEqual(shopIconLoad({ data: { logo_image: ICON }, error: null }), { available: true, logoImage: ICON });
 });

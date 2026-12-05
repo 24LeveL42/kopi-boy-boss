@@ -48,7 +48,7 @@ test("server action files export nothing but async functions (no unguarded expor
   }
 });
 
-test("exactly the 33 known actions exist (a new one must be added here on purpose)", () => {
+test("exactly the 34 known actions exist (a new one must be added here on purpose)", () => {
   const names = ACTION_FILES.flatMap((f) => actions(f.text).map((a) => a.name)).sort();
   assert.deepEqual(names, [
     "addAssistedShopItem",
@@ -69,6 +69,7 @@ test("exactly the 33 known actions exist (a new one must be added here on purpos
     "replyToAdminMessage",
     "revokeAssistedClaimLink",
     "saveAssistedShop",
+    "saveKitchenLogo",
     "saveKitchenProfile",
     "saveRiderAnnouncement",
     "setAdminMessageStatus",

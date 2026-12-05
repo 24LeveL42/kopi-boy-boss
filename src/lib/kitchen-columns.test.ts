@@ -5,6 +5,7 @@ import {
   KITCHEN_AUDIT_COLUMNS,
   kitchenLoadProblem,
   MERCHANT_EDIT_KITCHEN_COLUMNS,
+  MERCHANT_EDIT_LOGO_COLUMNS,
   MERCHANT_EDIT_MENU_COLUMNS,
   MERCHANT_LIST_KITCHEN_COLUMNS,
 } from "./kitchen-columns.ts";
@@ -75,4 +76,11 @@ test("the edit query fetches every kitchen field MerchantEditForm reads", () => 
   const used = [...EDIT_FORM.matchAll(/existingKitchen\??\.(\w+)/g)].map((m) => m[1]);
   assert.ok(used.length > 0);
   for (const field of used) assert.ok(cols(MERCHANT_EDIT_KITCHEN_COLUMNS).includes(field), `missing ${field}`);
+});
+
+test("the shop icon is read on its own query, so a missing column never blocks the kitchen form", () => {
+  assert.equal(MERCHANT_EDIT_LOGO_COLUMNS, "logo_image");
+  assert.ok(!cols(MERCHANT_EDIT_KITCHEN_COLUMNS).includes("logo_image"));
+  assert.match(EDIT_PAGE, /from\("kitchens"\)\.select\(MERCHANT_EDIT_LOGO_COLUMNS\)/);
+  assert.match(EDIT_PAGE, /shopIcon=\{shopIconLoad\(logoResult\)\}/);
 });

@@ -279,6 +279,70 @@ export async function saveKitchenProfileWith(
   }
 }
 
+// --- Shop icon (kitchens.logo_image, docs/supabase-shop-icon.sql) ---
+
+export type KitchenLogoResult =
+  | { ok: true; updatedAt: string; logoImage: string | null }
+  | { ok: false; message: string; stale?: boolean };
+
+/**
+ * Sets (or, with '' / null, removes) the shop icon: UPDATE kitchens SET
+ * logo_image WHERE id = kitchenId AND updated_at = loadedUpdatedAt. Only
+ * that one column, so it never overwrites the profile form's unsaved edits.
+ * Then reads the row back and reports an error unless logo_image really
+ * holds the new value.
+ */
+export async function saveKitchenLogoWith(
+  supabase: AnyClient,
+  kitchenId: unknown,
+  loadedUpdatedAt: unknown,
+  logoImage: unknown
+): Promise<KitchenLogoResult> {
+  const badId = checkIds(kitchenId) ?? checkStamp(loadedUpdatedAt);
+  if (badId) return { ok: false, message: badId };
+  const logo = optionalUrl(logoImage, "shop icon");
+  if (!logo.ok) return logo;
+
+  try {
+    const { data, error } = await supabase
+      .from("kitchens")
+      .update({ logo_image: logo.value })
+      .eq("id", kitchenId)
+      .eq("updated_at", loadedUpdatedAt)
+      .select("id, updated_at");
+    if (error) return { ok: false, message: friendlyKitchenError(error.message) };
+    const saved = rowsOf(data)[0];
+    if (!saved) return { ok: false, message: STALE_KITCHEN_MESSAGE, stale: true };
+
+    const back = await supabase.from("kitchens").select("logo_image, updated_at").eq("id", kitchenId).maybeSingle();
+    if (back.error) {
+      return { ok: false, message: `The shop icon may not have saved: couldn't read it back (${back.error.message}). Reload the page to check.` };
+    }
+    const row = rowsOf(back.data)[0];
+    const now = row ? ((row.logo_image as string | null) ?? null) : undefined;
+    if (now !== logo.value) {
+      return { ok: false, message: "Not saved: the shop icon didn't change in the database. Reload the page and try again." };
+    }
+    return { ok: true, updatedAt: String(row?.updated_at ?? saved.updated_at), logoImage: now };
+  } catch (e) {
+    return { ok: false, message: friendlyKitchenError(e instanceof Error ? e.message : String(e)) };
+  }
+}
+
+/**
+ * The shop icon as the edit page loaded it, or unavailable when the read
+ * failed (the column isn't installed yet, or isn't readable): then the
+ * page hides the icon box rather than showing a wrong "no icon".
+ */
+export function shopIconLoad(result: { data: unknown; error: { message: string } | null }):
+  | { available: true; logoImage: string | null }
+  | { available: false } {
+  if (result.error || !result.data || typeof result.data !== "object") return { available: false };
+  const v = (result.data as Row).logo_image;
+  if (v !== null && typeof v !== "string") return { available: false };
+  return { available: true, logoImage: v || null };
+}
+
 function toItem(row: Row | undefined): MenuItem | null {
   if (!row || typeof row.id !== "string") return null;
   return {

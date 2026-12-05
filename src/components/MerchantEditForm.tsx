@@ -5,6 +5,7 @@ import { saveKitchenProfile } from "@/lib/actions";
 import { CUISINE_TYPES, DESCRIPTION_MAX, MERCHANT_CATEGORIES, notOfferedCategoryOption, type KitchenProfile } from "@/lib/kitchen-admin";
 import type { Kitchen } from "@/lib/types-kitchen";
 import { KitchenPhotoField } from "./KitchenPhotoField";
+import { ShopIconField } from "./ShopIconField";
 import { Spinner } from "./Spinner";
 
 /**
@@ -16,8 +17,11 @@ import { Spinner } from "./Spinner";
 export function MerchantEditForm({
   existingKitchen,
   hasPaynow,
+  shopIcon,
 }: {
   existingKitchen: Kitchen;
+  /** kitchens.logo_image as loaded; unavailable (column not installed or unreadable) hides the icon box. */
+  shopIcon: { available: true; logoImage: string | null } | { available: false };
   /** Whether the owner has PayNow details (null = couldn't check). Without them HQ can't switch Live on. */
   hasPaynow: boolean | null;
 }) {
@@ -149,13 +153,24 @@ export function MerchantEditForm({
           style={inputStyle}
         />
       </Field>
-      <KitchenPhotoField
-        kitchenId={kitchenId}
-        label="Kitchen photo"
-        value={heroImage}
-        onChange={edited(setHeroImage)}
-        disabled={saving}
-      />
+      <div className={shopIcon.available ? "grid gap-4 sm:grid-cols-[2fr_1fr]" : undefined}>
+        <KitchenPhotoField
+          kitchenId={kitchenId}
+          label="Kitchen photo"
+          value={heroImage}
+          onChange={edited(setHeroImage)}
+          disabled={saving}
+        />
+        {shopIcon.available && (
+          <ShopIconField
+            kitchenId={kitchenId}
+            initialLogo={shopIcon.logoImage}
+            loadedUpdatedAt={loadedUpdatedAt}
+            onSaved={setLoadedUpdatedAt}
+            disabled={saving}
+          />
+        )}
+      </div>
       <div>
         <label className="flex items-center gap-2 text-sm font-medium" style={{ color: "var(--oc-text)" }}>
           <input

@@ -19,6 +19,13 @@ export const MERCHANT_LIST_KITCHEN_COLUMNS = "id, business_name, category, cuisi
 export const MERCHANT_EDIT_KITCHEN_COLUMNS =
   "id, business_name, category, cuisine_type, is_halal, description, hero_image, is_live, updated_at";
 
+/**
+ * Edit merchant: the shop icon, read on its own so a database without the
+ * column (docs/supabase-shop-icon.sql not installed) only hides the icon box
+ * and never blocks the kitchen form.
+ */
+export const MERCHANT_EDIT_LOGO_COLUMNS = "logo_image";
+
 /** Edit merchant: the menu, hidden items included (HQ and the cook can see them). */
 export const MERCHANT_EDIT_MENU_COLUMNS = "id, kitchen_id, name, price, photo_url, is_hidden, updated_at, created_at";
 
