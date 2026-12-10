@@ -51,6 +51,14 @@ import {
   type SaveResult as AnnouncementSaveResult,
   type SimpleResult as AnnouncementResult,
 } from "@/lib/rider-announcements";
+import {
+  archiveMerchantWith,
+  publishMerchantWith,
+  saveMerchantDraftWith,
+  setMerchantSentWith,
+  type SaveResult as MerchantAnnouncementSaveResult,
+  type SimpleResult as MerchantAnnouncementResult,
+} from "@/lib/merchant-announcements";
 
 /*
  * Every export here is a server action: reachable by a direct POST, not just
@@ -443,5 +451,49 @@ export async function setRiderAnnouncementSent(announcementId: string, riderId: 
   const { supabase } = await assertAdmin();
   const result = await setSentWith(supabase, announcementId, riderId, sent);
   if (result.ok) revalidateAnnouncement(announcementId);
+  return result;
+}
+
+/*
+ * Merchant Announcements (docs/supabase-merchant-announcements.sql). Same
+ * flow as the rider ones: drafts are edited, then published (merchants see
+ * it in the Partner app) or archived. Sending is manual: HQ clicks each
+ * merchant's WhatsApp link and ticks "Sent". Nothing here sends a message.
+ * "15%" is refused by the validation and by the database.
+ */
+function revalidateMerchantAnnouncement(id?: string) {
+  revalidatePath("/merchant-announcements");
+  if (id) revalidatePath(`/merchant-announcements/${id}`);
+}
+
+export async function saveMerchantAnnouncement(id: string | null, input: unknown): Promise<MerchantAnnouncementSaveResult> {
+  const { supabase } = await assertAdmin();
+  const result = await saveMerchantDraftWith(supabase, id, input);
+  if (result.ok) revalidateMerchantAnnouncement(result.id);
+  return result;
+}
+
+export async function publishMerchantAnnouncement(id: string): Promise<MerchantAnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await publishMerchantWith(supabase, id);
+  if (result.ok) revalidateMerchantAnnouncement(id);
+  return result;
+}
+
+export async function archiveMerchantAnnouncement(id: string): Promise<MerchantAnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await archiveMerchantWith(supabase, id);
+  if (result.ok) revalidateMerchantAnnouncement(id);
+  return result;
+}
+
+export async function setMerchantAnnouncementSent(
+  announcementId: string,
+  merchantId: string,
+  sent: boolean,
+): Promise<MerchantAnnouncementResult> {
+  const { supabase } = await assertAdmin();
+  const result = await setMerchantSentWith(supabase, announcementId, merchantId, sent);
+  if (result.ok) revalidateMerchantAnnouncement(announcementId);
   return result;
 }
