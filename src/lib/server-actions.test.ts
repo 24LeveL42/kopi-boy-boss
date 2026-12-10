@@ -48,13 +48,14 @@ test("server action files export nothing but async functions (no unguarded expor
   }
 });
 
-test("exactly the 33 known actions exist (a new one must be added here on purpose)", () => {
+test("exactly the 37 known actions exist (a new one must be added here on purpose)", () => {
   const names = ACTION_FILES.flatMap((f) => actions(f.text).map((a) => a.name)).sort();
   assert.deepEqual(names, [
     "addAssistedShopItem",
     "addMenuItem",
     "approveCookApplication",
     "approveRiderApplication",
+    "archiveMerchantAnnouncement",
     "archiveRiderAnnouncement",
     "cancelAssistedShop",
     "createAssistedShop",
@@ -63,6 +64,7 @@ test("exactly the 33 known actions exist (a new one must be added here on purpos
     "issueAssistedClaimLink",
     "issueAssistedSigninLink",
     "markAssistedClaimLinkSent",
+    "publishMerchantAnnouncement",
     "publishRiderAnnouncement",
     "rejectCookApplication",
     "rejectRiderApplication",
@@ -70,6 +72,7 @@ test("exactly the 33 known actions exist (a new one must be added here on purpos
     "revokeAssistedClaimLink",
     "saveAssistedShop",
     "saveKitchenProfile",
+    "saveMerchantAnnouncement",
     "saveRiderAnnouncement",
     "setAdminMessageStatus",
     "setAssistedCategoryPhoto",
@@ -78,6 +81,7 @@ test("exactly the 33 known actions exist (a new one must be added here on purpos
     "setComplaintThreadStatus",
     "setKitchenBusinessUen",
     "setMenuItemHidden",
+    "setMerchantAnnouncementSent",
     "setPartnerActive",
     "setRiderAnnouncementSent",
     "setRiderRegions",
@@ -95,7 +99,7 @@ test("the only route handler is the sign-in callback, and it stays admin-free", 
 test("requireAdmin is gone; every admin page gates on getViewer + hasAdminRole", () => {
   for (const f of FILES) assert.doesNotMatch(f.text, /\brequireAdmin\b/, `${f.rel} still uses requireAdmin`);
   const pages = FILES.filter((f) => /^app\/.*page\.tsx$/.test(f.rel) && f.rel !== "app/login/page.tsx");
-  assert.equal(pages.length, 27);
+  assert.equal(pages.length, 30);
   for (const p of pages) {
     assert.match(p.text, /await getViewer\(\);\s*\n\s*if \(!user\) return <LoginForm \/>;/, `${p.rel}: login gate`);
     assert.match(p.text, /if \(!\(await hasAdminRole\(supabase\)\)\) return <NotAuthorized \/>;/, `${p.rel}: admin gate`);

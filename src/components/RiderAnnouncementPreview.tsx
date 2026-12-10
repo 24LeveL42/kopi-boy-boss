@@ -15,7 +15,8 @@ function Spans({ spans }: { spans: Span[] }) {
   );
 }
 
-export function PartnerPagePreview({ body }: { body: string }) {
+/** buttonLabel: the Partner app button under the text (riders: acknowledge; merchants: dismiss). */
+export function PartnerPagePreview({ body, buttonLabel = ACKNOWLEDGE_BUTTON_LABEL }: { body: string; buttonLabel?: string }) {
   const blocks = parseAnnouncementBody(body);
   return (
     <div className="rounded-xl border p-4 text-sm leading-relaxed" style={{ borderColor: "var(--oc-line)", background: "var(--oc-card)", color: "var(--oc-text)" }}>
@@ -42,9 +43,9 @@ export function PartnerPagePreview({ body }: { body: string }) {
         disabled
         className="mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white"
         style={{ background: "var(--kb-green-deep)" }}
-        title="Preview only: riders press this in the Partner app"
+        title="Preview only: pressed in the Partner app"
       >
-        {ACKNOWLEDGE_BUTTON_LABEL}
+        {buttonLabel}
       </button>
     </div>
   );
