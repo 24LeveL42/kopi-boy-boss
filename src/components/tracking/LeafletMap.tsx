@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { plainText } from "@/lib/plain-text";
 import { SINGAPORE_CENTER } from "@/lib/rider-tracking";
 
 export type MapMarker = {
@@ -18,8 +19,8 @@ export type MapMarker = {
 const OSM_TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-/** Lettered pin for pickup (P) and drop-off (D); drawn with CSS so there are no image assets to serve. */
-function pinIcon(L: typeof Leaflet, letter: string, background: string) {
+/** Lettered pin for pickup (P) and drop-off (D), never other text: this is raw HTML. Drawn with CSS so there are no image assets to serve. */
+function pinIcon(L: typeof Leaflet, letter: "P" | "D", background: "#137A47" | "#B42318") {
   return L.divIcon({
     className: "",
     html: `<span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${background};color:white;font:600 12px/1 Inter,system-ui,sans-serif;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.35)">${letter}</span>`,
@@ -96,7 +97,7 @@ export function LeafletMap({
           fillColor: m.color ?? "#5B3FD0",
           fillOpacity: 1,
         });
-      mk.bindTooltip(m.label);
+      mk.bindTooltip(plainText(m.label));
       if (m.kind === "rider") mk.on("click", () => clickRef.current?.(m.id));
       mk.addTo(layer);
     }
